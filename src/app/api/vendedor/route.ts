@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { generateOrderNumber, formatCurrency } from "@/lib/utils";
 import { sendWhatsAppMessage } from "@/lib/whatsapp";
+import { erroDoPin } from "@/lib/vendor-pin";
 
 const schema = z.object({
   pin: z.string().min(1),
@@ -29,12 +30,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const data = schema.parse(body);
 
-    // Validate PIN
-    const pinConfig = await prisma.siteConfig.findUnique({ where: { key: "vendor_pin" } });
-    const validPin = pinConfig?.value?.trim() ?? process.env.VENDOR_PIN ?? "1234";
-    if (data.pin !== validPin) {
-      return NextResponse.json({ error: "PIN inválido." }, { status: 401 });
-    }
+    const erro = await erroDoPin(data.pin, req.headers);
+    if (erro) return NextResponse.json({ error: erro.error }, { status: erro.status });
 
     // Find admin user to attach the order to
     const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
@@ -48,7 +45,7 @@ export async function POST(req: NextRequest) {
       where: { id: { in: productIds }, active: true },
     });
 
-    if (products.length !== data.items.length) {
+    if (products.length !== new Set(productIds).size) {
       return NextResponse.json({ error: "Um ou mais produtos não encontrados." }, { status: 400 });
     }
 
@@ -162,12 +159,8 @@ export async function POST(req: NextRequest) {
 }
 
 export async function GET(req: NextRequest) {
-  const pin = req.headers.get("x-vendor-pin") ?? new URL(req.url).searchParams.get("pin");
-  if (!pin) return NextResponse.json({ error: "PIN necessário." }, { status: 401 });
-
-  const pinConfig = await prisma.siteConfig.findUnique({ where: { key: "vendor_pin" } });
-  const validPin = pinConfig?.value?.trim() ?? process.env.VENDOR_PIN ?? "1234";
-  if (pin !== validPin) return NextResponse.json({ error: "PIN inválido." }, { status: 401 });
+  const erro = await erroDoPin(req.headers.get("x-vendor-pin"), req.headers);
+  if (erro) return NextResponse.json({ error: erro.error }, { status: erro.status });
 
   const products = await prisma.product.findMany({
     where: { active: true },

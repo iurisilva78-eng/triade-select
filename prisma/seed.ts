@@ -13,7 +13,11 @@ const prisma = new PrismaClient({ adapter } as any);
 async function main() {
   console.log("🌱 Iniciando seed...");
 
-  const adminPassword = await bcrypt.hash("triade@admin2024", 12);
+  const senhaInicial = process.env.SEED_ADMIN_PASSWORD;
+  if (!senhaInicial || senhaInicial.length < 12) {
+    throw new Error("Defina SEED_ADMIN_PASSWORD com pelo menos 12 caracteres.");
+  }
+  const adminPassword = await bcrypt.hash(senhaInicial, 12);
   const admin = await prisma.user.upsert({
     where: { email: "admin@triadeselect.com.br" },
     update: {},
@@ -120,7 +124,6 @@ async function main() {
 
   console.log("\n🎉 Seed concluído!");
   console.log("📧 Admin: admin@triadeselect.com.br");
-  console.log("🔑 Senha: triade@admin2024");
 }
 
 main()

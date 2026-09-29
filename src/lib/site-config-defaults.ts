@@ -55,6 +55,7 @@ export const DEFAULT_SITE_CONFIG = [
   { key: "meta_description", label: "Descrição (SEO)",             type: "textarea", section: "geral", value: "Capas, uniformes e aventais personalizados para barbearias profissionais. Qualidade premium, entrega em todo o Brasil." },
 
   // ─── WhatsApp / integração ───────────────────────────────────────────────
+  { key: "vendor_pin",             label: "PIN do vendedor",            type: "text", section: "vendedor", value: "" },
   { key: "whatsapp_group_id",      label: "ID do grupo WhatsApp",       type: "text", section: "whatsapp", value: "" },
   { key: "whatsapp_provider",      label: "Provedor WhatsApp",          type: "text", section: "whatsapp", value: "meta" },
   { key: "whatsapp_api_url",       label: "Z-API URL (send-text)",      type: "text", section: "whatsapp", value: "" },

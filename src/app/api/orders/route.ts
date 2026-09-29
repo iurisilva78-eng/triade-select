@@ -4,6 +4,8 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { authOptions } from "@/lib/auth";
 import { generateOrderNumber, formatCurrency } from "@/lib/utils";
+import { calculateFreight } from "@/lib/freight";
+import { avaliarCupom, limiteDeUsos } from "@/lib/coupon";
 import { notifyOrderCreated, sendWhatsAppMessage } from "@/lib/whatsapp";
 
 const orderSchema = z.object({
@@ -12,7 +14,7 @@ const orderSchema = z.object({
       productId: z.string(),
       quantity: z.number().int().positive(),
       hasCustomization: z.boolean(),
-      logoUrl: z.string().optional(),
+      logoUrl: z.string().regex(/^(https:\/\/|\/uploads\/)/, "Logo inválida.").optional(),
       logoFileName: z.string().optional(),
       notes: z.string().optional(),
       selectedColor: z.string().optional(),
@@ -29,6 +31,7 @@ const orderSchema = z.object({
   state: z.string(),
   freightService: z.string(),
   freightCost: z.number().min(0),
+  couponCode: z.string().optional(),
   notes: z.string().optional(),
 });
 
@@ -70,7 +73,7 @@ export async function POST(req: NextRequest) {
       where: { id: { in: data.items.map((i) => i.productId) }, active: true },
     });
 
-    if (products.length !== data.items.length) {
+    if (products.length !== new Set(data.items.map((i) => i.productId)).size) {
       return NextResponse.json({ error: "Um ou mais produtos não encontrados." }, { status: 400 });
     }
 
@@ -82,7 +85,35 @@ export async function POST(req: NextRequest) {
       return { ...item, unitPrice };
     });
 
-    const total = subtotal + data.freightCost;
+    // O frete e o desconto são calculados aqui: o valor enviado pelo navegador não é confiável
+    let freightCost = 0;
+    if (data.freightService !== "entrega_pessoal") {
+      const options = await calculateFreight({ cepDestino: data.cep });
+      const option = options.find((o) => o.service === data.freightService);
+      if (!option) {
+        return NextResponse.json({ error: "O frete mudou. Calcule o CEP novamente." }, { status: 409 });
+      }
+      freightCost = option.price;
+    }
+
+    let couponCode: string | null = null;
+    let couponDiscount = 0;
+    if (data.couponCode) {
+      const coupon = await prisma.coupon.findUnique({ where: { code: data.couponCode.toUpperCase().trim() } });
+      const result = avaliarCupom(coupon, subtotal, freightCost);
+      if ("error" in result) return NextResponse.json({ error: result.error }, { status: result.status });
+      // Reserva o uso de forma atômica, para o limite valer mesmo com pedidos simultâneos
+      const limite = limiteDeUsos(coupon!);
+      const reserved = await prisma.coupon.updateMany({
+        where: { id: coupon!.id, active: true, ...(limite !== null ? { uses: { lt: limite } } : {}) },
+        data: { uses: { increment: 1 } },
+      });
+      if (reserved.count === 0) return NextResponse.json({ error: "Cupom esgotado." }, { status: 400 });
+      couponCode = coupon!.code;
+      couponDiscount = result.discount;
+    }
+
+    const total = Math.round((subtotal + freightCost - couponDiscount) * 100) / 100;
     const orderNumber = generateOrderNumber();
 
     const order = await prisma.order.create({
@@ -92,7 +123,9 @@ export async function POST(req: NextRequest) {
         status: "RECEBIDO",
         paymentStatus: "PENDENTE",
         subtotal,
-        freightCost: data.freightCost,
+        freightCost,
+        couponCode,
+        couponDiscount,
         total,
         paidAmount: 0,
         cep: data.cep,

@@ -313,10 +313,12 @@ export default function ConfiguracoesPage() {
   };
 
   const handleSavePin = async () => {
-    if (!vendorPin.trim()) return;
+    if (!/^\d{6}$/.test(vendorPin.trim())) { alert("O PIN precisa ter 6 dígitos."); return; }
     setSavingPin(true);
-    await fetch("/api/admin/site-config", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify([{ key: "vendor_pin", value: vendorPin.trim(), label: "PIN do Vendedor", type: "text", section: "vendedor" }]) });
-    setSavingPin(false); setSavedPin(true); setTimeout(() => setSavedPin(false), 3000);
+    const res = await fetch("/api/admin/site-config", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify([{ key: "vendor_pin", value: vendorPin.trim(), label: "PIN do Vendedor", type: "text", section: "vendedor" }]) });
+    setSavingPin(false);
+    if (!res.ok) { const d = await res.json().catch(() => ({})); alert(d.error ?? "Erro ao salvar o PIN."); return; }
+    setSavedPin(true); setTimeout(() => setSavedPin(false), 3000);
   };
 
   const handleAdd = async () => {
@@ -799,17 +801,17 @@ export default function ConfiguracoesPage() {
           <a href="/vendedor" target="_blank" rel="noopener noreferrer" className="text-[var(--gold)] hover:underline">
             /vendedor
           </a>
-          ). Padrão: <code className="font-mono">1234</code>.
+          ). Precisa ter 6 dígitos. Sem PIN cadastrado, o acesso do vendedor fica bloqueado.
         </p>
         <div className="flex gap-3 items-end">
           <div className="flex-1">
-            <label className="text-xs text-[var(--text-muted)] font-medium block mb-1.5">PIN (somente números)</label>
+            <label className="text-xs text-[var(--text-muted)] font-medium block mb-1.5">PIN (6 números)</label>
             <input
               type="text"
-              placeholder="Ex: 5678"
+              placeholder="6 dígitos"
               value={vendorPin}
-              onChange={(e) => setVendorPin(e.target.value.replace(/\D/g, "").slice(0, 8))}
-              maxLength={8}
+              onChange={(e) => setVendorPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+              maxLength={6}
               className="w-full bg-[var(--surface-2)] border border-[var(--border)] text-[var(--text)] rounded-xl px-4 py-3 text-sm outline-none focus:border-[var(--gold)] font-mono tracking-widest"
             />
           </div>

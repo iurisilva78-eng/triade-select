@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { z } from "zod";
+import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { authOptions } from "@/lib/auth";
 import { notifyStatusUpdate, notifyShipped, notifyDelivered, sendWhatsAppMessage } from "@/lib/whatsapp";
@@ -69,7 +70,7 @@ export async function PATCH(
 
     const order = await prisma.order.findUnique({
       where: { id },
-      include: { user: true },
+      include: { user: { omit: { password: true } } },
     });
 
     if (!order) return NextResponse.json({ error: "Pedido não encontrado." }, { status: 404 });
@@ -153,7 +154,7 @@ export async function PATCH(
             }
           : {}),
       },
-      include: { user: true },
+      include: { user: { omit: { password: true } } },
     });
 
     // Notificações WhatsApp
@@ -169,13 +170,14 @@ export async function PATCH(
         if (data.status === "ENVIADO" && data.trackingCode) {
           notifyShipped(phone, name, orderNumber, data.trackingCode).catch(console.error);
         } else if (data.status === "ENTREGUE") {
-          const cashbackCode = `CASHBACK30-${orderNumber}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+          const cashbackCode = `CASHBACK30-${orderNumber}-${randomBytes(4).toString("hex").toUpperCase()}`;
           prisma.coupon.create({
             data: {
               code: cashbackCode,
               description: `Cashback pedido #${orderNumber}`,
               type: "fixed",
               value: 30,
+              maxUses: 1,
               active: true,
             },
           }).catch(console.error);

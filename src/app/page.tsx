@@ -7,13 +7,16 @@ import { formatCurrency } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+// Credenciais e PIN nunca entram na página pública
+const PUBLIC_CONFIG = DEFAULT_SITE_CONFIG.filter((d) => !["whatsapp", "vendedor"].includes(d.section));
+
 async function getSiteConfig(): Promise<Record<string, string>> {
   try {
-    const saved    = await prisma.siteConfig.findMany();
+    const saved    = await prisma.siteConfig.findMany({ where: { key: { in: PUBLIC_CONFIG.map((d) => d.key) } } });
     const savedMap = Object.fromEntries(saved.map((c) => [c.key, c.value]));
-    return Object.fromEntries(DEFAULT_SITE_CONFIG.map((d) => [d.key, savedMap[d.key] ?? d.value]));
+    return Object.fromEntries(PUBLIC_CONFIG.map((d) => [d.key, savedMap[d.key] ?? d.value]));
   } catch {
-    return Object.fromEntries(DEFAULT_SITE_CONFIG.map((d) => [d.key, d.value]));
+    return Object.fromEntries(PUBLIC_CONFIG.map((d) => [d.key, d.value]));
   }
 }
 

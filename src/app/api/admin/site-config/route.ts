@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { prisma } from "@/lib/prisma";
 import { authOptions } from "@/lib/auth";
 import { DEFAULT_SITE_CONFIG } from "@/lib/site-config-defaults";
+import { PIN_VALIDO } from "@/lib/vendor-pin";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,11 @@ export async function PATCH(req: NextRequest) {
 
   const updates: { key: string; value: string }[] = await req.json();
 
+  const pin = updates.find((u) => u.key === "vendor_pin");
+  if (pin && !PIN_VALIDO.test(pin.value)) {
+    return NextResponse.json({ error: "O PIN precisa ter 6 dígitos." }, { status: 400 });
+  }
+
   for (const { key, value } of updates) {
     const def = DEFAULT_CONFIG.find((d) => d.key === key);
     if (!def) continue;
@@ -47,12 +53,4 @@ export async function PATCH(req: NextRequest) {
   }
 
   return NextResponse.json({ ok: true });
-}
-
-// Endpoint público para a homepage ler as configs
-export async function POST() {
-  const saved = await prisma.siteConfig.findMany();
-  const savedMap = Object.fromEntries(saved.map((c) => [c.key, c.value]));
-  const result = Object.fromEntries(DEFAULT_CONFIG.map((d) => [d.key, savedMap[d.key] ?? d.value]));
-  return NextResponse.json(result);
 }

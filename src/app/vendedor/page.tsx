@@ -37,14 +37,15 @@ function PinScreen({ onAuth }: { onAuth: (pin: string) => void }) {
   const [loading, setLoading] = useState(false);
 
   const tryPin = async (p: string) => {
-    if (p.length < 4) return;
+    if (p.length < 6) return;
     setLoading(true);
     setError("");
-    const res = await fetch(`/api/vendedor?pin=${p}`);
+    const res = await fetch("/api/vendedor", { headers: { "x-vendor-pin": p } });
     if (res.ok) {
       onAuth(p);
     } else {
-      setError("PIN incorreto. Tente novamente.");
+      const data = await res.json().catch(() => ({}));
+      setError(data.error ?? "PIN incorreto. Tente novamente.");
       setPin("");
     }
     setLoading(false);
@@ -53,7 +54,7 @@ function PinScreen({ onAuth }: { onAuth: (pin: string) => void }) {
   const handleDigit = (d: string) => {
     const next = pin + d;
     setPin(next);
-    if (next.length === 4) tryPin(next);
+    if (next.length === 6) tryPin(next);
   };
 
   const handleDel = () => setPin((p) => p.slice(0, -1));
@@ -79,7 +80,7 @@ function PinScreen({ onAuth }: { onAuth: (pin: string) => void }) {
 
       {/* PIN dots */}
       <div style={{ display: "flex", gap: 16 }}>
-        {[0, 1, 2, 3].map((i) => (
+        {[0, 1, 2, 3, 4, 5].map((i) => (
           <div key={i} style={{
             width: 18, height: 18, borderRadius: "50%",
             background: i < pin.length ? "#b89a4e" : "#222",
@@ -100,7 +101,7 @@ function PinScreen({ onAuth }: { onAuth: (pin: string) => void }) {
           <button
             key={d}
             onClick={() => handleDigit(String(d))}
-            disabled={loading || pin.length >= 4}
+            disabled={loading || pin.length >= 6}
             style={{
               height: 64,
               background: "#161616",
@@ -119,7 +120,7 @@ function PinScreen({ onAuth }: { onAuth: (pin: string) => void }) {
         <div />
         <button
           onClick={() => handleDigit("0")}
-          disabled={loading || pin.length >= 4}
+          disabled={loading || pin.length >= 6}
           style={{
             height: 64,
             background: "#161616",
@@ -182,7 +183,7 @@ export default function VendedorPage() {
   const [error, setError] = useState("");
 
   const handleAuth = async (p: string) => {
-    const res = await fetch(`/api/vendedor?pin=${p}`);
+    const res = await fetch("/api/vendedor", { headers: { "x-vendor-pin": p } });
     const data = await res.json();
     setProducts(data);
     setPin(p);

@@ -127,7 +127,13 @@ export function ProductClient({
     let logoUrl = "";
     if (logoFile) {
       const fd = new FormData(); fd.append("file", logoFile);
-      try { const r = await fetch("/api/upload", { method: "POST", body: fd }); logoUrl = (await r.json()).url ?? ""; }
+      try {
+        const r = await fetch("/api/upload", { method: "POST", body: fd });
+        if (r.status === 401) { alert("Entre na sua conta para enviar o logotipo."); setAdding(false); return; }
+        const d = await r.json();
+        if (!r.ok || !d.url) throw new Error(d.error);
+        logoUrl = d.url;
+      }
       catch { alert("Erro ao enviar logotipo. Tente novamente."); setAdding(false); return; }
     }
     const colorKey  = selectedColor?.toLowerCase();

@@ -165,7 +165,7 @@ export default function CheckoutPage() {
     const res  = await fetch("/api/coupon/validate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code: couponCode, orderTotal: subtotal + freightCost }),
+      body: JSON.stringify({ code: couponCode, subtotal, freightCost }),
     });
     const data = await res.json();
     setLoadingCoupon(false);
@@ -221,7 +221,7 @@ export default function CheckoutPage() {
           cep: address.cep, street: address.street, number, complement,
           neighborhood: address.neighborhood, city: address.city, state: address.state,
           freightService: activeFreight.service, freightCost: activeFreight.price,
-          couponCode: couponApplied || undefined, couponDiscount: totalDiscount || undefined,
+          couponCode: couponApplied || undefined,
         }),
       });
       const data = await res.json();

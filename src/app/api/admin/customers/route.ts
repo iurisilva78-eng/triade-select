@@ -13,6 +13,7 @@ export async function GET() {
 
   const customers = await prisma.user.findMany({
     where: { role: "CUSTOMER" },
+    omit: { password: true },
     include: {
       orders: {
         select: {
