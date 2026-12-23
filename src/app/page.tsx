@@ -71,7 +71,7 @@ export default async function HomePage() {
     getSiteConfig(),
     getFeaturedProducts(),
     getCategories(),
-    prisma.barberSpotlight.findMany({ where: { active: true }, orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }] }),
+    prisma.barberSpotlight.findMany({ where: { active: true }, orderBy: [{ displayOrder: "asc" }, { createdAt: "desc" }] }).catch(() => []),
   ]);
 
   const features = [1, 2, 3, 4].map((n) => ({
